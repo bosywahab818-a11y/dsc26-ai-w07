@@ -1,33 +1,42 @@
-"""Population Stability Index and a drift report. You write this file."""
+"""Population Stability Index and a drift report."""
 from __future__ import annotations
-
+import numpy as np
 
 def psi(reference, current, n_bins: int = 10, eps: float = 1e-4) -> float:
-    """Population Stability Index between two 1-D numeric samples.
-
-    Drop NaNs from both; `ValueError` if either is then empty. Interior bin edges are
-    `np.unique(np.quantile(ref, np.linspace(0, 1, n_bins + 1))[1:-1])`; a value's bin is
-    `np.searchsorted(edges, x, side="right")`. Compute the proportion of each side in each bin,
-    floor each proportion at `eps`, then return `sum((c - r) * ln(c / r))` over the bins.
-    """
-    raise NotImplementedError
-
+    ref=np.asarray(reference,dtype=float).reshape(-1); cur=np.asarray(current,dtype=float).reshape(-1)
+    ref=ref[~np.isnan(ref)]; cur=cur[~np.isnan(cur)]
+    if not ref.size or not cur.size: raise ValueError("both samples need non-missing values")
+    if n_bins < 1 or eps <= 0: raise ValueError("n_bins and eps must be positive")
+    edges=np.unique(np.quantile(ref,np.linspace(0,1,n_bins+1))[1:-1])
+    rb=np.searchsorted(edges,ref,side="right"); cb=np.searchsorted(edges,cur,side="right")
+    size=len(edges)+1
+    r=np.maximum(np.bincount(rb,minlength=size)/ref.size,eps)
+    c=np.maximum(np.bincount(cb,minlength=size)/cur.size,eps)
+    return float(np.sum((c-r)*np.log(c/r)))
 
 def categorical_psi(reference, current, eps: float = 1e-4) -> float:
-    """PSI for a categorical column.
+    def clean(values):
+        out=[]
+        for x in values:
+            try:
+                missing=x is None or bool(np.asarray(x != x).item())
+            except (TypeError,ValueError): missing=x is None
+            if not missing: out.append(str(x))
+        return out
+    ref=clean(reference); cur=clean(current)
+    if not ref or not cur: raise ValueError("both samples need non-missing values")
+    if eps <= 0: raise ValueError("eps must be positive")
+    cats=sorted(set(ref)|set(cur))
+    r=np.maximum(np.array([ref.count(x)/len(ref) for x in cats]),eps)
+    c=np.maximum(np.array([cur.count(x)/len(cur) for x in cats]),eps)
+    return float(np.sum((c-r)*np.log(c/r)))
 
-    Drop missing values, compare as strings. Categories are the union of both sides (so a
-    category that is new in `current` still counts). Same flooring and formula as `psi`.
-    """
-    raise NotImplementedError
-
-
-def drift_report(ref_df, cur_df, numeric: list[str], categorical: list[str],
-                 threshold: float = 0.2) -> dict:
-    """Drift report over the given numeric and categorical columns.
-
-    Returns `{"columns": {col: {"psi", "missing_rate_ref", "missing_rate_cur", "drifted"}},
-    "drifted_columns": [...]}`. `drifted` is true when `psi >= threshold` or the column's
-    missing rate changed by 0.1 or more (absolute). `drifted_columns` is sorted.
-    """
-    raise NotImplementedError
+def drift_report(ref_df, cur_df, numeric: list[str], categorical: list[str], threshold: float=0.2) -> dict:
+    result={}
+    for col in [*numeric,*categorical]:
+        a=ref_df[col]; b=cur_df[col]
+        mr=float(a.isna().mean()); mc=float(b.isna().mean())
+        score=psi(a,b) if col in numeric else categorical_psi(a,b)
+        result[col]={"psi":float(score),"missing_rate_ref":mr,"missing_rate_cur":mc,
+                     "drifted":bool(score>=threshold or abs(mc-mr)>=0.1)}
+    return {"columns":result,"drifted_columns":sorted(k for k,v in result.items() if v["drifted"])}
