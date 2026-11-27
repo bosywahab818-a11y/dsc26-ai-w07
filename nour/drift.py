@@ -1,6 +1,7 @@
 """Population Stability Index and a drift report."""
 from __future__ import annotations
 import numpy as np
+import pandas as pd
 
 def psi(reference, current, n_bins: int = 10, eps: float = 1e-4) -> float:
     ref=np.asarray(reference,dtype=float).reshape(-1); cur=np.asarray(current,dtype=float).reshape(-1)
@@ -18,10 +19,7 @@ def categorical_psi(reference, current, eps: float = 1e-4) -> float:
     def clean(values):
         out=[]
         for x in values:
-            try:
-                missing=x is None or bool(np.asarray(x != x).item())
-            except (TypeError,ValueError): missing=x is None
-            if not missing: out.append(str(x))
+            if not bool(pd.isna(x)): out.append(str(x))
         return out
     ref=clean(reference); cur=clean(current)
     if not ref or not cur: raise ValueError("both samples need non-missing values")
