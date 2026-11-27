@@ -2,7 +2,7 @@
 from __future__ import annotations
 import calendar,re
 _TRANS=str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹","01234567890123456789")
-_ID=re.compile(r"(?<![0-9])[23][0-9]{12}(?![0-9])")
+_ID=re.compile(r"(?<![0-9])[23][0-9]{13}(?![0-9])")
 _PHONE=re.compile(r"(?<![0-9+])(?:(?:\+[ -]*2|0[ -]*0[ -]*2|2)[ -]*)?0[ -]*1[ -]*[0125](?:[ -]*[0-9]){8}(?![0-9])")
 _GOV={f"{n:02d}" for n in (*range(1,5),*range(11,20),*range(21,30),*range(31,36))}|{"88"}
 def _valid_id(s):
